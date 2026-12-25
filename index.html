@@ -88,6 +88,13 @@ fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; min-width:
 .checks input { accent-color: var(--accent); width: 18px; height: 18px; margin: 0; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .daytype { font-size: .85rem; color: var(--accent); font-weight: 700; min-height: 1.4em; }
+.parknote { font-size: .86rem; line-height: 1.8; color: var(--fg, inherit); background: var(--accent-soft); border-left: 3px solid var(--accent); border-radius: 6px; padding: 10px 12px; margin: 8px 0; }
+.avail { font-size: .88rem; line-height: 1.7; font-weight: 700; margin: 2px 0 6px; }
+.avail:empty { display: none; }
+.avail.open { color: #2e7d4f; }
+.avail.full { color: #b3261e; }
+.avail.ask { color: var(--muted); font-weight: 500; }
+.avail.check { color: #9a6a00; }
 .estimate { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px; }
 .estimate strong { font-family: var(--font-display); font-size: 1.5rem; font-variant-numeric: tabular-nums; }
 .estimate small { color: var(--muted); display: block; line-height: 1.5; }
@@ -198,6 +205,7 @@ button.mini:disabled,.ebtns button:disabled{opacity:.4;cursor:not-allowed}
         <label class="field"><span>仕上がり希望時間</span><input type="time" id="t1" value="09:00"></label>
       </div>
       <p class="daytype" id="dayType"></p>
+      <p class="avail" id="avail" aria-live="polite"></p>
       <p class="daytype" id="arrive"></p>
       <label class="field"><span>出張先の住所（丁目までで大丈夫です。市外の場合は番地まで入力下さい）<span class="req">必須</span></span><input type="text" id="addr" placeholder="例：茅ヶ崎市〇〇1丁目（番地以降は、ご予約が決まってからで大丈夫です）"></label>
       <p class="lead">※藤沢市・茅ヶ崎市以外への出張は、辻堂を出発する時刻から早朝料金が発生します。その場合は、交通費と早朝料金を後ほどお伝えします。</p>
@@ -216,6 +224,8 @@ button.mini:disabled,.ebtns button:disabled{opacity:.4;cursor:not-allowed}
           <select id="park"><option value="">選んでください</option><option>あり</option><option>なし</option><option>わからない</option></select>
         </label>
       </div>
+      <p class="parknote" id="parkNote" hidden>道具の持ち込みが必要なため、数キロ以上の距離や雨の日は、車（軽自動車）で伺います。駐車場がない場合は、軽自動車1台分のスペースのご用意をお願いします。難しい場合は、近隣のコインパーキングを利用し、パーキング代（実費・目安1,000円）をお預かりします。差額は、当日お返しします。</p>
+      <label class="field" id="parkNameWrap" hidden><span>近くのコインパーキング名（わかれば）</span><input type="text" id="parkName" placeholder="例：〇〇パーキング（なければ空欄で大丈夫です）"></label>
       <h3>表札</h3>
       <p class="lead">表札がある場合は「あり」を選んでください。ご実家などで、お申込みの方のお名前と表札が違う場合だけ、表札の名前を入れてください。</p>
       <div class="row">
@@ -380,8 +390,24 @@ $("menu").addEventListener("click", (e) => {
   if (!b || b.disabled) return;
   const id = b.dataset.id;
   qty[id] = Math.max(0, Math.min(10, (qty[id] || 0) + Number(b.dataset.d)));
+  syncKinds();
   render();
 });
+
+// メニューを選ぶと、「着る着物の種類」も自動でチェックが入ります（お客様が手で変えることもできます）
+const KIND_OF = { houmon: "訪問着", houmonH: "訪問着", furisode: "振袖", furisodeH: "振袖", tome: "留袖", tomeH: "留袖", s3: "被布" };
+const autoKinds = new Set();
+function syncKinds() {
+  Object.keys(KIND_OF).forEach((id) => {
+    const k = KIND_OF[id];
+    const box = [...document.querySelectorAll("#kinds input")].find((x) => x.value === k);
+    if (!box) return;
+    const used = Object.keys(KIND_OF).some((i) => KIND_OF[i] === k && (qty[i] || 0) > 0);
+    if (used && !box.checked) { box.checked = true; autoKinds.add(k); }
+    if (!used && box.checked && autoKinds.has(k)) { box.checked = false; autoKinds.delete(k); }
+  });
+}
+$("kinds").addEventListener("change", (e) => { if (e.target && e.target.value) autoKinds.delete(e.target.value); });
 
 const hasBase = () => menus().some((m) => !m.needs && (qty[m.id] || 0) > 0) || $("seijin").checked;
 
@@ -434,7 +460,7 @@ function build(c) {
   if ($("mark").value.trim()) L.push(`マンション名・目印：${$("mark").value.trim()}`);
   if ($("room").value.trim()) L.push(`号室：${$("room").value.trim()}`);
   if ($("place").value) L.push(`場所：${$("place").value}`);
-  if ($("park").value) L.push(`駐車場：${$("park").value}`);
+  if ($("park").value) L.push(`駐車場：${$("park").value}${$("park").value !== "あり" && $("parkName").value.trim() ? "（近くのコインパーキング：" + $("parkName").value.trim() + "）" : ""}`);
   if ($("plate").value) L.push(`表札：${$("plate").value}${$("plateName").value.trim() ? "（" + $("plateName").value.trim() + "）" : ""}`);
   if ($("use").value.trim()) L.push(`用途：${$("use").value.trim()}`);
   if (c.kinds.length) L.push(`着物の種類：${c.kinds.join("、")}`);
@@ -780,9 +806,63 @@ try {
   new QRCode($("qr"), { text: LINE_URL, width: 160, height: 160, correctLevel: QRCode.CorrectLevel.M });
 } catch (_) { $("qr").hidden = true; }
 
+/* ---- 空き状況の表示（カレンダーを見て、満席の日だけを知らせます。お客様の情報は出ません） ---- */
+let availData = null;
+function updateParkName() {
+  const w = $("parkNameWrap");
+  if (!w) return;
+  const show = $("park").value === "なし" || $("park").value === "わからない";
+  w.hidden = !show;
+  const n = $("parkNote");
+  if (n) n.hidden = !show;
+}
+$("park").addEventListener("change", updateParkName);
+updateParkName();
+
+function updateAvail() {
+  const el = $("avail");
+  if (!el) return;
+  el.className = "avail";
+  el.textContent = "";
+  const d = $("d1").value;
+  if (!d || !availData || !availData.to) return;
+  if (d > availData.to) {
+    el.classList.add("ask");
+    el.textContent = "3ヶ月より先のお日にちは、空き状況を確認してご返信します。このままお問い合わせください。";
+    return;
+  }
+  if (d < availData.from) return;
+  const st = (availData.days || {})[d];
+  if (st === "full") {
+    el.classList.add("full");
+    el.textContent = "この日は、すでにご予約が入っています。別のお日にちも、ご検討ください。";
+  } else if (st === "check") {
+    el.classList.add("check");
+    el.textContent = "この日は、お時間によって、お受けできない場合があります。空き状況を確認してご返信します。このままお問い合わせください。";
+  } else if (st === "closed") {
+    el.classList.add("full");
+    el.textContent = "この日は、お受けできません。別のお日にちを、お選びください。";
+  } else {
+    el.classList.add("open");
+    el.textContent = "この日は、まだ空きがあります。ご予約は、ご決定のご連絡をいただいた順になります。";
+  }
+}
+function loadAvail() {
+  if (!CAL_URL) return;
+  try {
+    fetch(CAL_URL + "?action=avail")
+      .then((r) => r.json())
+      .then((j) => { if (j && j.ok) { availData = j; updateAvail(); } })
+      .catch(() => {});
+  } catch (_) {}
+}
+$("d1").addEventListener("input", updateAvail);
+$("d1").addEventListener("change", updateAvail);
+
 renderMenu();
 renderRules();
 render();
+loadAvail();
 /*kb-main-end*/
 
 </script>
