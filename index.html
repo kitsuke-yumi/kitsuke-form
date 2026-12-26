@@ -853,8 +853,21 @@ function updateAvail() {
       return m ? m[1] : "";
     };
     const myCity = cityOf($("addr").value);
-    // 前後の予約とのあいだ：同じ市なら30分、ちがう市なら90分、わからないときは60分
-    const gapFor = (b) => (myCity && b[2] ? (myCity === b[2] ? 30 : 90) : 60);
+    // 前後の予約とのあいだ：同じ市＝30分、となりの市＝60分、もっと遠い＝90分、東京都＝120分、わからないとき＝60分
+    const NEAR = [
+      ["藤沢市", "茅ヶ崎市"], ["藤沢市", "鎌倉市"], ["藤沢市", "寒川町"], ["藤沢市", "大和市"], ["藤沢市", "綾瀬市"], ["藤沢市", "横浜市"],
+      ["茅ヶ崎市", "平塚市"], ["茅ヶ崎市", "寒川町"], ["鎌倉市", "横浜市"], ["鎌倉市", "逗子市"],
+      ["寒川町", "平塚市"], ["寒川町", "海老名市"], ["寒川町", "厚木市"], ["平塚市", "大磯町"], ["平塚市", "秦野市"],
+    ];
+    const isNear = (a, c) => NEAR.some((p) => (p[0] === a && p[1] === c) || (p[0] === c && p[1] === a));
+    const myText = $("addr").value.replace(/\s/g, "");
+    const isTokyo = (c, t) => /^東京都/.test(t || "") || /区$/.test(c || "");
+    const gapFor = (b) => {
+      if (!myCity || !b[2]) return 60;
+      if (myCity === b[2]) return 30;
+      if (isTokyo(myCity, myText) || isTokyo(b[2], "")) return 120; // 東京都は2時間
+      return isNear(myCity, b[2]) ? 60 : 90;
+    };
     const fin = toMin($("t1").value);
     const arr = calc().arr;
     const from = arr != null ? arr : fin - 120;
