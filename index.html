@@ -847,12 +847,18 @@ function updateAvail() {
     el.classList.add("check");
     el.textContent = "この日は、お時間によって、お受けできない場合があります。空き状況を確認してご返信します。このままお問い合わせください。";
   } else if (busy.length) {
-    // 件数ではなく、お時間が重なるかどうかで判定します（前後の予約とは60分あけます）
-    const BUF = 60;
+    // 件数ではなく、お時間が重なるかどうかで判定します（前後の予約とのあいだは、距離に応じてあけます）
+    const cityOf = (t) => {
+      const m = String(t || "").replace(/\s/g, "").match(/^(?:東京都|北海道|京都府|大阪府|.{2,3}県)?(.+?[市区町村])/);
+      return m ? m[1] : "";
+    };
+    const myCity = cityOf($("addr").value);
+    // 前後の予約とのあいだ：同じ市なら30分、ちがう市なら90分、わからないときは60分
+    const gapFor = (b) => (myCity && b[2] ? (myCity === b[2] ? 30 : 90) : 60);
     const fin = toMin($("t1").value);
     const arr = calc().arr;
     const from = arr != null ? arr : fin - 120;
-    const hit = busy.some((b) => from < b[1] + BUF && fin > b[0] - BUF);
+    const hit = busy.some((b) => { const g = gapFor(b); return from < b[1] + g && fin > b[0] - g; });
     if (hit) {
       el.classList.add("full");
       el.textContent = "この日は既にご予約が入っていますが、お時間などの調整が可能でしたら、備考欄へご記入ください。できる範囲で調整いたします。もしくは、別日をご検討ください。";
